@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inspeksi Gambar Lokal</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f4f6fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    main {
+      width: min(820px, 100%);
+      margin: 0 auto;
+    }
+
+    h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.25rem); }
+    p { line-height: 1.55; }
+    .intro { margin: 0 0 24px; color: #536078; }
+
+    .panel {
+      padding: 24px;
+      border: 1px solid #dce2ed;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 8px 28px rgb(23 32 51 / 5%);
+    }
+
+    .notice {
+      margin: 0 0 20px;
+      padding: 12px 14px;
+      border-left: 4px solid #526fe5;
+      border-radius: 6px;
+      background: #f0f3ff;
+      color: #303e72;
+      font-size: 0.94rem;
+    }
+
+    label { display: block; margin-bottom: 8px; font-weight: 650; }
+
+    input[type="file"] {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: 1px dashed #9aa8c2;
+      border-radius: 10px;
+      background: #fafbfe;
+    }
+
+    #status { min-height: 1.5em; margin: 14px 0 0; color: #536078; }
+    #status.error { color: #a32132; }
+
+    #results { display: none; margin-top: 24px; }
+
+    .preview-wrap {
+      display: grid;
+      min-height: 120px;
+      place-items: center;
+      overflow: hidden;
+      border-radius: 12px;
+      background: #f4f6fa;
+    }
+
+    #preview { display: block; max-width: 100%; max-height: 420px; object-fit: contain; }
+    h2 { margin: 24px 0 10px; font-size: 1.15rem; }
+
+    dl {
+      display: grid;
+      grid-template-columns: minmax(150px, 1fr) 2fr;
+      gap: 0;
+      margin: 0;
+      border-top: 1px solid #e6eaf1;
+    }
+
+    dt, dd { margin: 0; padding: 10px 8px; border-bottom: 1px solid #e6eaf1; }
+    dt { color: #536078; }
+    dd { overflow-wrap: anywhere; }
+    .small { color: #68758b; font-size: 0.88rem; }
+
+    .conversion {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid #e6eaf1;
+    }
+
+    .conversion-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .conversion-controls label { margin-bottom: 6px; font-size: 0.92rem; }
+    .conversion-controls select, .conversion-controls input { width: 100%; }
+    .conversion-controls select { padding: 9px; border: 1px solid #cbd3e1; border-radius: 8px; background: #fff; }
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #425bd5;
+      color: #fff;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    #conversion-status { min-height: 1.5em; color: #536078; }
+    #conversion-status.error { color: #a32132; }
+    #converted-result { display: none; margin-top: 16px; }
+    #converted-preview { display: block; max-width: 100%; max-height: 360px; margin: 12px auto; }
+    #download-link { display: inline-block; margin-top: 6px; color: #344dc2; font-weight: 650; }
+
+    @media (max-width: 520px) {
+      body { padding: 24px 14px; }
+      .panel { padding: 18px; }
+      dl { grid-template-columns: 1fr; }
+      dt { padding-bottom: 2px; border-bottom: 0; }
+      dd { padding-top: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Inspeksi Gambar Lokal</h1>
+    <p class="intro">Lihat informasi dasar dan sebagian metadata EXIF gambar langsung di browser Anda.</p>
+
+    <section class="panel" aria-label="Inspeksi gambar">
+      <p class="notice">
+        File diproses di perangkat ini dan tidak diunggah. Alat ini tidak mendeteksi SynthID;
+        pemeriksaan SynthID memerlukan layanan deteksi yang mendukungnya.
+      </p>
+
+      <label for="image-file">Pilih gambar</label>
+      <input id="image-file" type="file" accept="image/*">
+      <p id="status" role="status" aria-live="polite">Pilih satu gambar untuk mulai.</p>
+
+      <div id="results">
+        <div class="preview-wrap"><img id="preview" alt="Pratinjau gambar yang dipilih"></div>
+        <h2>Informasi file</h2>
+        <dl id="file-info"></dl>
+        <h2>Metadata EXIF</h2>
+        <dl id="exif-info"></dl>
+        <p class="small">Hanya beberapa tag EXIF umum yang ditampilkan. Informasi GPS tidak ditampilkan, tetapi alat ini akan memberi tahu jika tag GPS ditemukan.</p>
+
+        <section class="conversion" aria-labelledby="conversion-heading">
+          <h2 id="conversion-heading">Konversi gambar</h2>
+          <p class="notice">Konversi menggambar ulang piksel gambar. Proses ini dapat mengubah atau menghilangkan SynthID dan metadata; hasilnya tidak dijamin tetap memiliki atau bebas dari SynthID.</p>
+          <div class="conversion-controls">
+            <div>
+              <label for="output-format">Format keluaran</label>
+              <select id="output-format">
+                <option value="image/png">PNG</option>
+                <option value="image/jpeg">JPEG</option>
+                <option value="image/webp">WebP</option>
+              </select>
+            </div>
+            <div>
+              <label for="max-dimension">Ukuran maksimum sisi</label>
+              <select id="max-dimension">
+                <option value="original">Ukuran asli</option>
+                <option value="4096">4096 px</option>
+                <option value="2048" selected>2048 px</option>
+                <option value="1024">1024 px</option>
+                <option value="512">512 px</option>
+              </select>
+            </div>
+            <div id="quality-control">
+              <label for="quality">Kualitas JPEG/WebP: <span id="quality-value">90%</span></label>
+              <input id="quality" type="range" min="0.5" max="1" step="0.05" value="0.9">
+            </div>
+          </div>
+          <button id="convert-button" type="button">Konversi dan simpan</button>
+          <p id="conversion-status" role="status" aria-live="polite"></p>
+          <div id="converted-result">
+            <img id="converted-preview" alt="Pratinjau gambar hasil konversi">
+            <dl id="converted-info"></dl>
+            <a id="download-link">Unduh hasil konversi</a>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.querySelector("#image-file");
+    const status = document.querySelector("#status");
+    const results = document.querySelector("#results");
+    const preview = document.querySelector("#preview");
+    const fileInfo = document.querySelector("#file-info");
+    const exifInfo = document.querySelector("#exif-info");
+    const formatInput = document.querySelector("#output-format");
+    const dimensionInput = document.querySelector("#max-dimension");
+    const qualityInput = document.querySelector("#quality");
+    const qualityValue = document.querySelector("#quality-value");
+    const qualityControl = document.querySelector("#quality-control");
+    const convertButton = document.querySelector("#convert-button");
+    const conversionStatus = document.querySelector("#conversion-status");
+    const convertedResult = document.querySelector("#converted-result");
+    const convertedPreview = document.querySelector("#converted-preview");
+    const convertedInfo = document.querySelector("#converted-info");
+    const downloadLink = document.querySelector("#download-link");
+    let previewUrl = null;
+    let convertedUrl = null;
+    let selectedFile = null;
+    let selectedImage = null;
+
+    const fileTags = [
+      ["Nama file", file => file.name],
+      ["Jenis MIME", file => file.type || "Tidak diketahui"],
+      ["Ukuran", file => formatBytes(file.size)],
+      ["Terakhir diubah", file => file.lastModified ? new Date(file.lastModified).toLocaleString() : "Tidak tersedia"]
+    ];
+
+    const exifTagNames = new Map([
+      [0x010f, "Produsen kamera"],
+      [0x0110, "Model kamera"],
+      [0x0131, "Perangkat lunak"],
+      [0x0132, "Waktu pada gambar"],
+      [0x013b, "Pembuat"],
+      [0x8298, "Hak cipta"],
+      [0x9003, "Waktu pengambilan"],
+      [0xa434, "Model lensa"]
+    ]);
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      if (file) inspectImage(file);
+    });
+
+    formatInput.addEventListener("change", updateQualityVisibility);
+    qualityInput.addEventListener("input", () => {
+      qualityValue.textContent = `${Math.round(Number(qualityInput.value) * 100)}%`;
+    });
+    convertButton.addEventListener("click", convertImage);
+    updateQualityVisibility();
+
+    async function inspectImage(file) {
+      status.classList.remove("error");
+      status.textContent = "Memeriksa file secara lokal…";
+      results.style.display = "none";
+      convertedResult.style.display = "none";
+      conversionStatus.textContent = "";
+      conversionStatus.classList.remove("error");
+      selectedFile = null;
+      selectedImage = null;
+      if (convertedUrl) {
+        URL.revokeObjectURL(convertedUrl);
+        convertedUrl = null;
+      }
+
+      if (!file.type.startsWith("image/")) {
+        showError("File yang dipilih bukan gambar yang dikenali browser.");
+        return;
+      }
+
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(file);
+      preview.src = previewUrl;
+      preview.alt = `Pratinjau ${file.name}`;
+
+      const image = await loadImage(previewUrl);
+      if (!image) {
+        showError("Browser tidak dapat membuka gambar ini.");
+        return;
+      }
+      selectedFile = file;
+      selectedImage = image;
+      const dimensions = { width: image.naturalWidth, height: image.naturalHeight };
+      renderRows(fileInfo, [
+        ...fileTags.map(([label, getValue]) => [label, getValue(file)]),
+        ["Dimensi", dimensions ? `${dimensions.width} × ${dimensions.height} px` : "Tidak dapat dibaca"]
+      ]);
+
+      try {
+        const exif = readJpegExif(await file.arrayBuffer());
+        const rows = [...exif.fields];
+        if (exif.hasGps) rows.push(["Metadata GPS", "Ditemukan (koordinat tidak ditampilkan)"]);
+        if (!rows.length) rows.push(["Status", exif.isJpeg ? "Tidak ada tag EXIF umum yang ditemukan" : "Format ini tidak diperiksa untuk EXIF"]);
+        renderRows(exifInfo, rows);
+        status.textContent = "Selesai. File tetap berada di perangkat Anda.";
+      } catch (error) {
+        renderRows(exifInfo, [["Status", `Metadata EXIF tidak dapat dibaca: ${error.message}`]]);
+        status.classList.add("error");
+        status.textContent = "Informasi file terbaca, tetapi metadata EXIF gagal diperiksa.";
+      }
+      results.style.display = "block";
+    }
+
+    function loadImage(url) {
+      return new Promise(resolve => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+        image.src = url;
+      });
+    }
+
+    function updateQualityVisibility() {
+      qualityControl.hidden = formatInput.value === "image/png";
+    }
+
+    async function convertImage() {
+      if (!selectedFile || !selectedImage) {
+        showConversionError("Pilih gambar yang dapat dibuka sebelum mengonversi.");
+        return;
+      }
+
+      convertButton.disabled = true;
+      convertedResult.style.display = "none";
+      conversionStatus.classList.remove("error");
+      conversionStatus.textContent = "Mengonversi di perangkat ini…";
+
+      try {
+        const sourceWidth = selectedImage.naturalWidth;
+        const sourceHeight = selectedImage.naturalHeight;
+        const maxDimension = dimensionInput.value === "original"
+          ? Math.max(sourceWidth, sourceHeight)
+          : Number(dimensionInput.value);
+        const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+        const width = Math.max(1, Math.round(sourceWidth * scale));
+        const height = Math.max(1, Math.round(sourceHeight * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Browser tidak menyediakan canvas untuk konversi.");
+        context.drawImage(selectedImage, 0, 0, width, height);
+
+        const mimeType = formatInput.value;
+        const quality = Number(qualityInput.value);
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(result => result ? resolve(result) : reject(new Error("Browser gagal membuat file keluaran.")), mimeType, quality);
+        });
+        if (blob.type !== mimeType) {
+          throw new Error(`Browser tidak mendukung keluaran ${mimeType}. Tidak ada file yang disimpan.`);
+        }
+
+        if (convertedUrl) URL.revokeObjectURL(convertedUrl);
+        convertedUrl = URL.createObjectURL(blob);
+        convertedPreview.src = convertedUrl;
+        const extension = mimeType.split("/")[1];
+        const baseName = selectedFile.name.replace(/\.[^.]*$/, "") || "gambar";
+        downloadLink.href = convertedUrl;
+        downloadLink.download = `${baseName}-converted.${extension}`;
+        renderRows(convertedInfo, [
+          ["Format", mimeType],
+          ["Ukuran", formatBytes(blob.size)],
+          ["Dimensi", `${width} × ${height} px`]
+        ]);
+        convertedResult.style.display = "block";
+        conversionStatus.textContent = "Selesai. Periksa hasilnya lalu pilih tautan unduh.";
+      } catch (error) {
+        showConversionError(`Konversi gagal: ${error.message}`);
+      } finally {
+        convertButton.disabled = false;
+      }
+    }
+
+    function showConversionError(message) {
+      conversionStatus.classList.add("error");
+      conversionStatus.textContent = message;
+    }
+
+    function readJpegExif(buffer) {
+      const bytes = new DataView(buffer);
+      if (bytes.byteLength < 4 || bytes.getUint16(0, false) !== 0xffd8) {
+        return { isJpeg: false, hasGps: false, fields: [] };
+      }
+
+      let offset = 2;
+      while (offset + 4 <= bytes.byteLength) {
+        if (bytes.getUint8(offset) !== 0xff) break;
+        while (offset < bytes.byteLength && bytes.getUint8(offset) === 0xff) offset++;
+        if (offset >= bytes.byteLength) break;
+
+        const marker = bytes.getUint8(offset++);
+        if (marker === 0xda || marker === 0xd9) break;
+        if (marker >= 0xd0 && marker <= 0xd7) continue;
+        if (offset + 2 > bytes.byteLength) break;
+
+        const segmentLength = bytes.getUint16(offset, false);
+        if (segmentLength < 2 || offset + segmentLength > bytes.byteLength) break;
+        const dataStart = offset + 2;
+
+        if (marker === 0xe1 && segmentLength >= 8 &&
+            bytes.getUint32(dataStart, false) === 0x45786966 &&
+            bytes.getUint16(dataStart + 4, false) === 0) {
+          return parseTiffExif(bytes, dataStart + 6);
+        }
+        offset += segmentLength;
+      }
+      return { isJpeg: true, hasGps: false, fields: [] };
+    }
+
+    function parseTiffExif(bytes, tiffStart) {
+      if (tiffStart + 8 > bytes.byteLength) throw new Error("struktur EXIF tidak lengkap");
+      const byteOrder = bytes.getUint16(tiffStart, false);
+      if (byteOrder !== 0x4949 && byteOrder !== 0x4d4d) throw new Error("urutan byte EXIF tidak valid");
+      const littleEndian = byteOrder === 0x4949;
+      if (bytes.getUint16(tiffStart + 2, littleEndian) !== 42) throw new Error("header EXIF tidak valid");
+
+      const ifdOffset = bytes.getUint32(tiffStart + 4, littleEndian);
+      const mainIfd = readIfd(bytes, tiffStart, ifdOffset, littleEndian);
+      let hasGps = mainIfd.hasGps;
+      let entries = [...mainIfd.entries];
+      if (mainIfd.exifOffset !== null) {
+        const exifIfd = readIfd(bytes, tiffStart, mainIfd.exifOffset, littleEndian);
+        hasGps ||= exifIfd.hasGps;
+        entries = entries.concat(exifIfd.entries);
+      }
+
+      const fields = [];
+      for (const entry of entries) {
+        const label = exifTagNames.get(entry.tag);
+        if (label && entry.value) fields.push([label, entry.value]);
+      }
+      return { isJpeg: true, hasGps, fields };
+    }
+
+    function readIfd(bytes, tiffStart, relativeOffset, littleEndian) {
+      const start = tiffStart + relativeOffset;
+      if (start + 2 > bytes.byteLength) throw new Error("direktori EXIF di luar batas file");
+      const count = bytes.getUint16(start, littleEndian);
+      const end = start + 2 + count * 12;
+      if (end + 4 > bytes.byteLength) throw new Error("entri EXIF tidak lengkap");
+
+      const entries = [];
+      let exifOffset = null;
+      let hasGps = false;
+      for (let index = 0; index < count; index++) {
+        const entryOffset = start + 2 + index * 12;
+        const tag = bytes.getUint16(entryOffset, littleEndian);
+        const type = bytes.getUint16(entryOffset + 2, littleEndian);
+        const valueCount = bytes.getUint32(entryOffset + 4, littleEndian);
+        if (tag === 0x8825) hasGps = true;
+        if ((tag === 0x8769 || tag === 0x8825) && type === 4 && valueCount === 1) {
+          const value = bytes.getUint32(entryOffset + 8, littleEndian);
+          if (tag === 0x8769) exifOffset = value;
+        }
+        if (exifTagNames.has(tag)) {
+          entries.push({ tag, value: readEntryValue(bytes, tiffStart, entryOffset, type, valueCount, littleEndian) });
+        }
+      }
+      return { entries, exifOffset, hasGps };
+    }
+
+    function readEntryValue(bytes, tiffStart, entryOffset, type, count, littleEndian) {
+      if (type !== 2 || count === 0 || count > 256) return "";
+      const byteCount = count;
+      const valueOffset = byteCount <= 4
+        ? entryOffset + 8
+        : tiffStart + bytes.getUint32(entryOffset + 8, littleEndian);
+      if (valueOffset < 0 || valueOffset + byteCount > bytes.byteLength) return "";
+      let value = "";
+      for (let index = 0; index < byteCount; index++) {
+        const character = bytes.getUint8(valueOffset + index);
+        if (character === 0) break;
+        value += String.fromCharCode(character);
+      }
+      return value.trim();
+    }
+
+    function renderRows(container, rows) {
+      container.replaceChildren();
+      for (const [label, value] of rows) {
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+        term.textContent = label;
+        description.textContent = String(value);
+        container.append(term, description);
+      }
+    }
+
+    function formatBytes(size) {
+      if (size < 1024) return `${size} B`;
+      const units = ["KB", "MB", "GB"];
+      let value = size / 1024;
+      let unit = units[0];
+      for (let index = 1; value >= 1024 && index < units.length; index++) {
+        value /= 1024;
+        unit = units[index];
+      }
+      return `${value.toFixed(1)} ${unit}`;
+    }
+
+    function showError(message) {
+      status.classList.add("error");
+      status.textContent = message;
+    }
+  </script>
+</body>
+</html>
